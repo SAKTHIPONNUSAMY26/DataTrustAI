@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+.python-version
+
+# Test and tooling caches
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
+
+# Local data and exports
+data/*.csv
+!data/sample_dataset.csv
+*.log
+
+# Secrets and local Streamlit configuration
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Build artifacts
+build/
+dist/
+*.egg-info/

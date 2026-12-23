@@ -1,0 +1,11 @@
+record_no,segment,age_years,annual_spend,visits
+1,North,29,54000,12
+2,South,41,72000,18
+3,West,35,61000,15
+4,East,,48000,9
+5,North,32,,11
+2,South,41,72000,18
+6,Central,27,52000,10
+7,West,38,68000,16
+8,East,45,9000000,22
+9,South,31,59000,
