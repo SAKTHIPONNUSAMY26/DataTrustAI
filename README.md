@@ -1,6 +1,6 @@
 # DataTrust AI
 
-DataTrust AI is a local-first Streamlit application for profiling CSV files, detecting unusual numerical patterns, and reviewing transparent data-quality recommendations. It combines Pandas analysis with Scikit-learn Isolation Forest; it does not send data to an external AI service.
+DataTrust AI is a local-first Streamlit application for profiling CSV and Excel files, detecting unusual numerical patterns, and reviewing transparent data-quality recommendations. It combines Pandas analysis with Scikit-learn Isolation Forest; it does not send data to an external AI service.
 
 ## Problem statement
 
@@ -14,6 +14,8 @@ CSV datasets can contain missing values, duplicate rows, inconsistent representa
 - **Explainability:** detected issue counts, issue-heavy columns, numerical context for flagged rows, and severity-prioritized recommendations.
 - **Cleaning preview:** optional numeric mean/median imputation, categorical mode imputation, infinity replacement, duplicate removal, and whitespace trimming. Changes apply to a copy; anomalous rows are not removed.
 - **CSV export:** download the reviewed cleaned copy without overwriting the uploaded file.
+- **Excel workbooks:** upload `.xlsx` or `.xls` files and select a worksheet when a workbook contains multiple sheets.
+- **PDF report:** download a multi-page report with dataset metrics, trust dimensions, anomaly results, issue explanations, recommendations, and (from the Cleaning view) before/after comparison.
 - **Dashboard:** sidebar views for Overview, Data profile, Anomalies, Trust & insights, and Cleaning.
 
 ## Technology stack
@@ -22,18 +24,20 @@ CSV datasets can contain missing values, duplicate rows, inconsistent representa
 - Streamlit for the interactive dashboard
 - Pandas and NumPy for tabular analysis
 - Scikit-learn Isolation Forest for anomaly detection
+- ReportLab for PDF report generation; OpenPyXL and xlrd for `.xlsx` and `.xls` reading
 - Pytest for automated checks
 
 ## Architecture and workflow
 
 ```text
-CSV upload
+CSV or Excel upload (worksheet selectable)
    |
    +--> src/profiler.py ------------> profile metrics
    +--> src/anomaly_detection.py ---> anomaly labels and scores
    +--> src/trust_score.py ---------> weighted five-dimension score
    +--> src/explainability.py ------> explanations and recommendations
    +--> src/data_cleaner.py --------> proposed cleaned copy and change report
+   +--> src/report_generator.py ---> downloadable PDF report
                                       |
                                       +--> before/after comparison and CSV download
 
@@ -95,7 +99,7 @@ From the repository root:
 python -m streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit, upload a CSV in the sidebar, and navigate between dashboard sections. `data/sample_dataset.csv` is a small synthetic demonstration file; it has intentionally seeded missing values, a duplicate row, and an unusual spend value to exercise the dashboard. It contains no names, contact details, or real customer identifiers.
+Open the local URL printed by Streamlit, upload a CSV or `.xlsx`/`.xls` workbook in the sidebar, select a worksheet when prompted, and navigate between dashboard sections. `data/sample_dataset.csv` is a small synthetic demonstration file; it has intentionally seeded missing values, a duplicate row, and an unusual spend value to exercise the dashboard. It contains no names, contact details, or real customer identifiers.
 
 ## Screenshots
 
@@ -105,6 +109,7 @@ Screenshots are not included yet. After starting the app with the sample file, c
 - `profile.png` — column profile and missingness chart.
 - `insights.png` — trust explanations and prioritized recommendations.
 - `cleaning.png` — before/after comparison and proposed cleaned data.
+- `report.png` — PDF report download control or a locally opened report page (redact data values before sharing).
 
 Example Markdown to enable after adding an image:
 
@@ -134,16 +139,16 @@ Install the dependencies first, then run from the repository root:
 python -m pytest -q
 ```
 
-The tests cover profiling, anomaly detection, trust scoring, cleaning, explainability, and edge cases. To check syntax:
+The tests cover profiling, anomaly detection, trust scoring, cleaning, explainability, report generation, Excel sheet selection, and edge cases. To check syntax:
 
 ```bash
-python -m py_compile app.py src/anomaly_detection.py src/data_cleaner.py src/explainability.py src/profiler.py src/trust_score.py
+python -m py_compile app.py src/anomaly_detection.py src/data_cleaner.py src/explainability.py src/file_loader.py src/profiler.py src/report_generator.py src/trust_score.py
 ```
 
 ## Future enhancements
 
 - Add configurable, domain-specific validation rules and data contracts.
-- Add downloadable profiling and recommendation reports.
+- Add richer report filtering and optional redacted output formats.
 - Add richer time-series and multivariate visualizations where useful.
 - Add dataset sampling or file-size guidance for large uploads.
 - Add dedicated duplicate detection and user-reviewed anomaly workflows.

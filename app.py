@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from pathlib import Path
 
 from src.anomaly_detection import LABEL_COLUMN, SCORE_COLUMN, anomaly_summary, detect_anomalies
 from src.data_cleaner import clean_dataset, inspect_data
 from src.explainability import explain_data_quality
 from src.profiler import profile_dataset
 from src.trust_score import calculate_trust_score
+from src.file_loader import excel_sheet_names, load_uploaded_file
+from src.report_generator import generate_pdf_report
 
 
 st.set_page_config(page_title="DataTrust AI", page_icon="🔎", layout="wide")
@@ -22,7 +25,7 @@ with st.sidebar:
         ["Overview", "Data profile", "Anomalies", "Trust & insights", "Cleaning"],
         label_visibility="collapsed",
     )
-    uploaded_file = st.file_uploader("Upload a CSV", type=["csv"])
+    uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
     contamination = st.slider(
         "Anomaly sensitivity",
         min_value=0.01,
@@ -37,14 +40,33 @@ st.title(page)
 st.caption("Profile, assess, and review data quality with transparent rules and model outputs.")
 
 if uploaded_file is None:
-    st.info("Upload a CSV from the sidebar to begin. A sample file is available at `data/sample_dataset.csv`.")
+    st.info("Upload a CSV or Excel workbook from the sidebar to begin. A sample file is available at `data/sample_dataset.csv`.")
     st.stop()
 
+upload_extension = Path(uploaded_file.name).suffix.lower()
+sheet_name = None
+if upload_extension in {".xlsx", ".xls"}:
+    try:
+        sheets = excel_sheet_names(uploaded_file)
+        if not sheets:
+            st.error("This Excel workbook contains no worksheets.")
+            st.stop()
+        sheet_name = st.sidebar.selectbox("Excel worksheet", sheets)
+    except Exception as error:
+        st.error(f"Could not inspect this Excel workbook: {error}")
+        st.stop()
+
 try:
-    data = pd.read_csv(uploaded_file)
-except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as error:
-    st.error(f"Could not read this CSV file: {error}")
+    data = load_uploaded_file(uploaded_file, sheet_name=sheet_name)
+except Exception as error:
+    st.error(f"Could not read this uploaded file: {error}")
     st.stop()
+
+dataset_name = Path(uploaded_file.name).name
+if sheet_name is not None:
+    dataset_name = f"{dataset_name} · {sheet_name}"
+if data.empty:
+    st.info("The selected file or worksheet is empty. The report and dashboard will show available zero-row metrics.")
 
 profile = profile_dataset(data)
 anomaly_results = detect_anomalies(data, contamination=contamination)
@@ -64,6 +86,8 @@ def show_overview_metrics() -> None:
     st.metric("Overall Data Trust Score", f"{score:.1f}/100", "High" if score >= 80 else "Moderate" if score >= 50 else "Needs review")
     st.progress(int(score), text="Weighted score across five data quality dimensions")
 
+
+cleaning_comparison = None
 
 if page == "Overview":
     show_overview_metrics()
@@ -226,6 +250,13 @@ else:  # Cleaning
     after_anomaly_results = detect_anomalies(cleaned, contamination=contamination)
     before_trust = calculate_trust_score(data, profile=before_profile, anomaly_results=before_anomaly_results)
     after_trust = calculate_trust_score(cleaned, profile=after_profile, anomaly_results=after_anomaly_results)
+    cleaning_comparison = {
+        "before_profile": before_profile,
+        "after_profile": after_profile,
+        "before_trust": before_trust,
+        "after_trust": after_trust,
+        "changes": report["changes"],
+    }
     before_metrics, after_metrics = st.columns(2)
     for container, label, current_profile, current_trust in [
         (before_metrics, "Before cleaning", before_profile, before_trust),
@@ -248,3 +279,20 @@ else:  # Cleaning
         mime="text/csv",
         use_container_width=True,
     )
+
+pdf_report = generate_pdf_report(
+    dataset_name,
+    data,
+    profile=profile,
+    trust_score=trust,
+    anomaly_results=anomaly_results,
+    explanations=explanations,
+    cleaning_comparison=cleaning_comparison,
+)
+st.download_button(
+    "Download DataTrust AI PDF report",
+    data=pdf_report,
+    file_name="datatrust_report.pdf",
+    mime="application/pdf",
+    use_container_width=True,
+)
